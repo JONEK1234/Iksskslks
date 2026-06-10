@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JSON → Word (Offline)</title>
+<style>
+  :root {
+    --bg: #F8F9FA;
+    --surface: #FFFFFF;
+    --primary: #09090B;
+    --muted: #F4F4F5;
+    --muted-fg: #71717A;
+    --border: #E4E4E7;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: #18181b;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(255,255,255,0.8);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 1rem 1.5rem; }
+  .hdr-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .logo { display: flex; align-items: center; gap: 0.75rem; }
+  .logo-box {
+    width: 36px; height: 36px; border-radius: 0.5rem; background: var(--primary);
+    color: white; display: grid; place-items: center; font-weight: 700; font-size: 14px;
+  }
+  .logo h1 { font-size: 1rem; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+  .logo p  { font-size: 0.75rem; color: var(--muted-fg); margin: 2px 0 0 0; }
+  main { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+  .hero { margin-bottom: 2rem; }
+  .hero .eyebrow { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; color: var(--muted-fg); margin-bottom: 0.75rem; }
+  .hero h2 { font-size: clamp(1.8rem, 4vw, 3rem); margin: 0; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+  .hero h2 span { color: #a1a1aa; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+  @media (min-width: 960px) { .grid { grid-template-columns: 5fr 7fr; gap: 2rem; } }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--muted); padding: 4px; border-radius: 0.6rem; }
+  .tab { border: 0; background: transparent; padding: 8px 10px; font: inherit; font-weight: 600; color: var(--muted-fg); border-radius: 0.45rem; cursor: pointer; font-size: 0.9rem; }
+  .tab.active { background: white; color: #09090b; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+  .panel { display: none; margin-top: 1rem; }
+  .panel.active { display: block; }
+
+  .dropzone {
+    border: 2px dashed var(--border); background: var(--surface);
+    border-radius: 0.85rem; padding: 2rem 1rem; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .dropzone:hover { background: #fafafa; border-color: #a1a1aa; }
+  .dropzone.dragging { background: #f4f4f5; border-color: #09090b; }
+  .dropzone .icon { width: 48px; height: 48px; border-radius: 999px; background: var(--muted); display: grid; place-items: center; }
+  .dropzone strong { display: block; }
+  .dropzone small { color: var(--muted-fg); }
+  .file-row {
+    margin-top: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); background: white;
+    border-radius: 0.55rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem;
+  }
+  textarea {
+    width: 100%; min-height: 260px; border: 1px solid var(--border); border-radius: 0.85rem; padding: 1rem;
+    font-family: "JetBrains Mono", Menlo, monospace; font-size: 0.85rem; outline: none; resize: vertical; background: white;
+  }
+  textarea:focus { border-color: #09090b; box-shadow: 0 0 0 3px #e4e4e7; }
+  .error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 0.6rem 0.85rem; border-radius: 0.55rem; font-size: 0.85rem; margin-top: 0.75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+  button.btn { font: inherit; cursor: pointer; border: 1px solid transparent; padding: 0.55rem 0.95rem; border-radius: 0.5rem; font-weight: 600; font-size: 0.875rem; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.15s; }
+  .btn-primary { background: #09090b; color: white; }
+  .btn-primary:hover:not(:disabled) { background: #27272a; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-outline { border-color: var(--border); background: white; color: #09090b; }
+  .btn-outline:hover:not(:disabled) { background: var(--muted); }
+  .btn-ghost { background: transparent; color: var(--muted-fg); }
+  .btn-ghost:hover { background: var(--muted); color: #09090b; }
+
+  .preview-card { background: white; border: 1px solid var(--border); border-radius: 1rem; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.04); }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--border); background: #fafafa; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; color: var(--muted-fg); }
+  .preview { padding: 2rem 1.5rem; min-height: 480px; max-height: 70vh; overflow: auto; }
+  @media (min-width: 768px) { .preview { padding: 3rem; } }
+  .preview h1.doc-title { font-size: 1.8rem; margin: 0 0 1.4rem 0; font-weight: 800; letter-spacing: -0.01em; color: #09090b; }
+  .doc-render { color: #18181b; line-height: 1.7; font-size: 16px; }
+  .doc-render h2 { font-size: 1.4rem; margin: 1.6rem 0 0.6rem 0; font-weight: 700; color: #09090b; }
+  .doc-render h3 { font-size: 1.1rem; margin: 1.1rem 0 0.4rem 0; font-weight: 600; }
+  .doc-render h4 { font-size: 1rem; margin: 0.8rem 0 0.3rem 0; font-weight: 600; }
+  .doc-render p { margin: 0 0 0.7rem 0; }
+  .doc-render .doc-kv strong { font-weight: 600; margin-right: 0.25rem; }
+  .doc-render ul.doc-list { list-style: disc; padding-left: 1.5rem; margin: 0.25rem 0 0.9rem 0; }
+  .doc-render .doc-array-item { border-left: 2px solid var(--border); padding-left: 1rem; margin: 0.6rem 0 0.9rem 0; }
+  .doc-render .doc-empty { color: #a1a1aa; font-style: italic; }
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #a1a1aa; min-height: 400px; }
+  .empty-state .big { font-size: 2rem; }
+  .toast { position: fixed; top: 1.25rem; left: 50%; transform: translateX(-50%); background: #09090b; color: white; padding: 0.65rem 1rem; border-radius: 0.55rem; font-size: 0.85rem; box-shadow: 0 8px 24px rgba(0,0,0,0.18); opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 100; }
+  .toast.show { opacity: 1; }
+  .toast.error { background: #b91c1c; }
+  footer { max-width: 1200px; margin: 4rem auto 0; padding: 1.25rem 1.5rem; border-top: 1px solid var(--border); color: var(--muted-fg); font-size: 0.75rem; display: flex; justify-content: space-between; }
+  .help { font-size: 0.75rem; color: var(--muted-fg); margin-top: 1.5rem; }
+  .help b { display: block; text-transform: uppercase; letter-spacing: 0.2em; color: #a1a1aa; margin-bottom: 0.4rem; font-size: 0.7rem; }
+  .help ol { margin: 0; padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+
+<header>
+  <div class="container hdr-inner">
+    <div class="logo">
+      <div class="logo-box">{ }</div>
+      <div>
+        <h1>JSON → Word</h1>
+        <p>Versione offline · Apri ovunque</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Strumento offline-first</div>
+    <h2>Incolla il tuo JSON.<br/><span>Leggi come un documento.</span></h2>
+  </section>
+
+  <div class="grid">
+    <section>
+      <div class="tabs">
+        <button class="tab active" data-tab="file">Carica file</button>
+        <button class="tab" data-tab="paste">Incolla</button>
+      </div>
+
+      <div class="panel active" id="panel-file">
+        <div class="dropzone" id="dropzone">
+          <div class="icon">⬆</div>
+          <div>
+            <strong>Trascina qui il file .json</strong>
+            <small>oppure clicca per selezionarlo</small>
+          </div>
+          <input id="fileInput" type="file" accept=".json,application/json" hidden />
+        </div>
+        <div id="fileRow" class="file-row" style="display:none;">
+          <span id="fileName"></span>
+          <button class="btn btn-ghost" id="clearFile">✕</button>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-paste">
+        <textarea id="jsonText" placeholder='Incolla qui il tuo JSON, es: { "nome": "Mario", "età": 30 }'></textarea>
+      </div>
+
+      <div id="errorBox" class="error" style="display:none;"></div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="downloadWord" disabled>⬇ Scarica Word</button>
+        <button class="btn btn-outline" id="copyText" disabled>⧉ Copia testo</button>
+        <button class="btn btn-ghost" id="clearAll" style="display:none;">🗑 Svuota</button>
+      </div>
+
+      <div class="help">
+        <b>Come funziona</b>
+        <ol>
+          <li>Carica o incolla un file JSON.</li>
+          <li>Anteprima pulita, senza parentesi o virgolette.</li>
+          <li>Scarica il file Word con un clic.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section>
+      <div class="preview-card">
+        <div class="preview-head">
+          <span>Anteprima documento</span>
+          <span id="docTitleSmall" style="text-transform:none; letter-spacing: 0; color:#a1a1aa; font-weight:500;"></span>
+        </div>
+        <div class="preview" id="preview">
+          <div class="empty-state">
+            <div class="big">📄</div>
+            <p><strong>Nessun documento ancora</strong></p>
+            <p>Carica un JSON per vedere l'anteprima qui.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <span>Funziona interamente nel tuo browser. Nessun dato viene caricato.</span>
+    <span style="font-family: 'JetBrains Mono', monospace;">v1.0 offline</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+  // ---------- utils ----------
+  function humanizeKey(k){
+    if(k == null) return "";
+    return String(k).replace(/[_\-]+/g," ").replace(/([a-z])([A-Z])/g,"$1 $2")
+      .replace(/\b\w/g,function(c){return c.toUpperCase();}).trim();
+  }
+  function escapeHtml(s){
+    return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  function formatPrimitive(v){
+    if(v === null || v === undefined || v === "") return '<span class="doc-empty">—</span>';
+    if(typeof v === "boolean") return v ? "Sì" : "No";
+    if(typeof v === "number") return String(v);
+    return escapeHtml(v).replace(/\n/g,"<br/>");
+  }
+  function jsonToHtml(value, depth){
+    depth = depth || 0;
+    if(value === null || value === undefined) return "<p>" + formatPrimitive(value) + "</p>";
+    if(Array.isArray(value)){
+      if(value.length === 0) return '<p class="doc-empty">(nessun elemento)</p>';
+      var allPrim = value.every(function(v){ return v === null || typeof v !== "object"; });
+      if(allPrim){
+        return '<ul class="doc-list">' + value.map(function(v){ return "<li>" + formatPrimitive(v) + "</li>"; }).join("") + "</ul>";
+      }
+      return value.map(function(v,i){
+        var tag = depth >= 2 ? "h4" : depth === 1 ? "h3" : "h2";
+        return '<section class="doc-array-item"><'+tag+' class="doc-heading">Elemento '+(i+1)+'</'+tag+'>' + jsonToHtml(v, depth+1) + '</section>';
+      }).join("");
+    }
+    if(typeof value === "object"){
+      var keys = Object.keys(value);
+      if(keys.length === 0) return '<p class="doc-empty">(vuoto)</p>';
+      return keys.map(function(k){
+        var child = value[k];
+        var isObj = child !== null && typeof child === "object";
+        var tag = depth === 0 ? "h2" : depth === 1 ? "h3" : "h4";
+        if(!isObj){
+          return '<p class="doc-kv"><strong>' + escapeHtml(humanizeKey(k)) + ':</strong> ' + formatPrimitive(child) + '</p>';
+        }
+        return '<section class="doc-section"><'+tag+' class="doc-heading">' + escapeHtml(humanizeKey(k)) + '</'+tag+'>' + jsonToHtml(child, depth+1) + '</section>';
+      }).join("");
+    }
+    return "<p>" + formatPrimitive(value) + "</p>";
+  }
+
+  var WORD_STYLES = "body{font-family:'Calibri','Helvetica',sans-serif;font-size:12pt;color:#111;line-height:1.55;}h1{font-size:22pt;margin:0 0 16pt 0;font-weight:700;}h2{font-size:16pt;margin:18pt 0 8pt 0;font-weight:700;}h3{font-size:13pt;margin:14pt 0 6pt 0;font-weight:700;}h4{font-size:12pt;margin:10pt 0 4pt 0;font-weight:700;}p{margin:0 0 8pt 0;}ul{margin:0 0 8pt 24pt;padding:0;}li{margin:0 0 4pt 0;}.doc-empty{color:#999;font-style:italic;}";
+
+  function downloadAsWord(bodyHtml, filename, title){
+    var header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>" + escapeHtml(title) + "</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>" + WORD_STYLES + "</style></head><body><h1>" + escapeHtml(title) + "</h1>";
+    var footer = "</body></html>";
+    var blob = new Blob(["\ufeff", header, bodyHtml, footer], { type: "application/msword" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = (filename.indexOf(".doc") > -1 ? filename : filename + ".doc");
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // ---------- state ----------
+  var state = { rawText: "", fileName: "", error: "", parsed: { ok:false, value:null } };
+
+  function parse(){
+    if(!state.rawText.trim()){ state.parsed = {ok:false, value:null}; state.error=""; return; }
+    try { state.parsed = { ok:true, value: JSON.parse(state.rawText) }; state.error=""; }
+    catch(e){ state.parsed = {ok:false, value:null}; state.error = "JSON non valido: " + e.message; }
+  }
+
+  function render(){
+    var title = state.fileName ? state.fileName.replace(/\.json$/i,"") : "Documento JSON";
+    var preview = document.getElementById("preview");
+    if(state.parsed.ok){
+      preview.innerHTML = '<h1 class="doc-title">' + escapeHtml(title) + '</h1><div class="doc-render">' + jsonToHtml(state.parsed.value, 0) + '</div>';
+    } else {
+      preview.innerHTML = '<div class="empty-state"><div class="big">📄</div><p><strong>Nessun documento ancora</strong></p><p>Carica un JSON per vedere l\'anteprima qui.</p></div>';
+    }
+    document.getElementById("docTitleSmall").textContent = state.parsed.ok ? title : "";
+    var errBox = document.getElementById("errorBox");
+    if(state.error){ errBox.textContent = state.error; errBox.style.display = "block"; }
+    else { errBox.style.display = "none"; }
+    document.getElementById("downloadWord").disabled = !state.parsed.ok;
+    document.getElementById("copyText").disabled = !state.parsed.ok;
+    document.getElementById("clearAll").style.display = (state.rawText || state.fileName) ? "inline-flex" : "none";
+    if(state.fileName){
+      document.getElementById("fileRow").style.display = "flex";
+      document.getElementById("fileName").textContent = state.fileName;
+    } else {
+      document.getElementById("fileRow").style.display = "none";
+    }
+  }
+
+  function toast(msg, isError){
+    var t = document.getElementById("toast");
+    t.textContent = msg; t.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.className = "toast"; }, 2200);
+  }
+
+  // ---------- handlers ----------
+  function readFile(file){
+    if(!file) return;
+    state.fileName = file.name;
+    var fr = new FileReader();
+    fr.onload = function(e){
+      state.rawText = String(e.target.result || "");
+      parse();
+      if(state.parsed.ok) toast('File "' + file.name + '" caricato');
+      else toast('Il file non contiene JSON valido', true);
+      render();
+    };
+    fr.onerror = function(){ toast("Impossibile leggere il file", true); };
+    fr.readAsText(file);
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(function(t){
+    t.addEventListener("click", function(){
+      document.querySelectorAll(".tab").forEach(function(x){ x.classList.remove("active"); });
+      document.querySelectorAll(".panel").forEach(function(x){ x.classList.remove("active"); });
+      t.classList.add("active");
+      document.getElementById("panel-" + t.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Dropzone
+  var dz = document.getElementById("dropzone");
+  var fi = document.getElementById("fileInput");
+  dz.addEventListener("click", function(){ fi.click(); });
+  dz.addEventListener("dragover", function(e){ e.preventDefault(); dz.classList.add("dragging"); });
+  dz.addEventListener("dragleave", function(){ dz.classList.remove("dragging"); });
+  dz.addEventListener("drop", function(e){
+    e.preventDefault(); dz.classList.remove("dragging");
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) readFile(f);
+  });
+  fi.addEventListener("change", function(e){ readFile(e.target.files && e.target.files[0]); });
+
+  // Textarea
+  var ta = document.getElementById("jsonText");
+  ta.addEventListener("input", function(){
+    state.rawText = ta.value; state.fileName = "";
+    parse(); render();
+  });
+
+  // Buttons
+  document.getElementById("clearFile").addEventListener("click", function(e){
+    e.stopPropagation();
+    state.rawText = ""; state.fileName = ""; state.error = ""; state.parsed = {ok:false, value:null};
+    fi.value = ""; ta.value = ""; render();
+  });
+  document.getElementById("clearAll").addEventListener("click", function(){
+    state.rawText = ""; state.fileName = ""; state.error = ""; state.parsed = {ok:false, value:null};
+    fi.value = ""; ta.value = ""; render();
+  });
+  document.getElementById("downloadWord").addEventListener("click", function(){
+    if(!state.parsed.ok){ toast("Carica un JSON valido", true); return; }
+    var title = state.fileName ? state.fileName.replace(/\.json$/i,"") : "Documento JSON";
+    downloadAsWord(jsonToHtml(state.parsed.value, 0), title + ".doc", title);
+    toast("Documento Word generato");
+  });
+  document.getElementById("copyText").addEventListener("click", function(){
+    if(!state.parsed.ok) return;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = jsonToHtml(state.parsed.value, 0);
+    var text = tmp.innerText;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast("Testo copiato"); }, function(){ toast("Impossibile copiare", true); });
+    } else {
+      try {
+        var area = document.createElement("textarea"); area.value = text; document.body.appendChild(area); area.select();
+        document.execCommand("copy"); document.body.removeChild(area); toast("Testo copiato");
+      } catch(_){ toast("Impossibile copiare", true); }
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
